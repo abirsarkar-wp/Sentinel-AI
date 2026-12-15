@@ -115,3 +115,16 @@ def test_signature_not_sent_to_openai_providers(monkeypatch):
     msgs = [{"role": "assistant", "content": "", "tool_calls": [{"id": "c", "thought_signature": "s", "function": {}}]}]
     OpenAICompatLLM("groq", "m", "k").chat(msgs, [])
     assert "thought_signature" not in sent["messages"][0]["tool_calls"][0]
+
+
+def test_busy_error_is_retried(monkeypatch):
+    calls = []
+    monkeypatch.setattr(providers, "settings", type("S", (), {"llm_retries": 2, "llm_timeout_s": 5})())
+    monkeypatch.setattr(providers.time, "sleep", lambda s: None)
+
+    def flaky(*a, **k):
+        calls.append(1)
+        return _resp(503) if len(calls) < 3 else _resp(200, {"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr(providers.httpx, "post", flaky)
+    assert OpenAICompatLLM("groq", "m", "k").chat([], []).content == "ok" and len(calls) == 3

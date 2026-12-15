@@ -3,6 +3,7 @@ Gemini uses Google's native generateContent API (its OpenAI-compatible endpoint 
 
 import json
 import re
+import time
 import uuid
 from dataclasses import dataclass, field
 
@@ -78,7 +79,11 @@ class OpenAICompatLLM:
 def _post(provider: str, url: str, body: dict, headers: dict) -> dict:
     """POST JSON and map every failure to a controlled LLMError."""
     try:
-        r = httpx.post(url, json=body, headers=headers, timeout=settings.llm_timeout_s)
+        for attempt in range(settings.llm_retries + 1):
+            r = httpx.post(url, json=body, headers=headers, timeout=settings.llm_timeout_s)
+            if r.status_code not in (429, 503) or attempt == settings.llm_retries:
+                break
+            time.sleep(2 * (attempt + 1))  # free tiers often clear a busy/quota error within seconds
     except httpx.TimeoutException as e:
         raise LLMError(f"{provider} timed out", transient=True) from e
     except httpx.HTTPError as e:

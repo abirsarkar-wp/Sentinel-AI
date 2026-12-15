@@ -3,6 +3,7 @@ import os
 os.environ["DATABASE_URL"] = "sqlite://"
 os.environ["LLM_PROVIDER"] = "fake"
 os.environ["RATE_LIMIT_PER_MIN"] = "10000"
+os.environ["LLM_RETRIES"] = "0"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

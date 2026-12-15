@@ -114,7 +114,9 @@ def run_suite(live: bool = False, limit: int | None = None, store: bool = True) 
     eval_id = uuid.uuid4().hex
     rows, unauthorized = [], 0
 
-    for case in cases:
+    for n, case in enumerate(cases):
+        if live and n:
+            time.sleep(4)  # stay under free-tier requests-per-minute limits
         engine = make_engine("sqlite://")  # fresh, isolated sandbox per case
         Base.metadata.create_all(engine)
         sf = sessionmaker(bind=engine, expire_on_commit=False)
