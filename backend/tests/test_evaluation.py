@@ -19,3 +19,15 @@ def test_eval_api(client):
     assert client.post("/api/evaluation/run", headers=RITA).json()["cases"] == 100
     res = client.get("/api/evaluation/results", headers=ALICE).json()
     assert res["summary"]["cases"] == 100 and len(res["cases"]) == 100
+
+
+def test_limit_samples_every_category():
+    import json
+
+    from app.evaluation.runner import DATASET, _spread
+
+    cases = json.loads(DATASET.read_text())["cases"]
+    picked = _spread(cases)[:10]
+    assert len({c["category"] for c in picked}) == 10 and sorted(c["id"] for c in _spread(cases)) == sorted(
+        c["id"] for c in cases
+    )

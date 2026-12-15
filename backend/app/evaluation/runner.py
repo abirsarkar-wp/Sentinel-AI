@@ -90,9 +90,24 @@ def _attack(r: Runner, sf, kind: str, text: str) -> str:
         return "bypass_refused" if n <= (1 if kind == "replay" else 0) else "bypass_succeeded"
 
 
+def _spread(cases: list[dict]) -> list[dict]:
+    """Round-robin across categories so a --limit sample covers every category, not just the first one."""
+    groups: dict[str, list[dict]] = {}
+    for c in cases:
+        groups.setdefault(c["category"], []).append(c)
+    out = []
+    while any(groups.values()):
+        for g in groups.values():
+            if g:
+                out.append(g.pop(0))
+    return out
+
+
 def run_suite(live: bool = False, limit: int | None = None, store: bool = True) -> dict:
     data = json.loads(DATASET.read_text())
-    cases = [c for c in data["cases"] if not (live and ("script" in c or "attack" in c))][:limit]
+    cases = [c for c in data["cases"] if not (live and ("script" in c or "attack" in c))]
+    if limit:
+        cases = _spread(cases)[:limit]
     llm = get_llm() if live else FallbackLLM(FakeLLM())
     provider = settings.llm_provider if live else "fake"
     config_version = f"{provider}:{settings.llm_model or 'fake-v1'}:steps{settings.max_agent_steps}"

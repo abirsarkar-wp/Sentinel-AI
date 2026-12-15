@@ -90,7 +90,7 @@ Without Postgres, paused approvals are kept in memory and lost on restart. Set `
 ```powershell
 # Inside the running backend container (no local Python setup needed):
 docker compose exec backend python -m app.evaluation.runner                      # fake model, all 100 cases
-docker compose exec backend python -m app.evaluation.runner --live --limit 15    # your model from .env
+docker compose exec backend python -m app.evaluation.runner --live --limit 20    # your model from .env, sampled across categories
 ```
 
 **Results on the fake model** (dataset v1, `fake:fake-v1:steps6`, 15 December 2026):
