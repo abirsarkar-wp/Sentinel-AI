@@ -1,0 +1,1 @@
+VPN setup guide. Install the VPN client from the IT portal, sign in with your work account, and choose the nearest region. Contact IT if the connection drops repeatedly.

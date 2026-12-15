@@ -1,0 +1,1 @@
+Security handbook. Report phishing emails to the security team. Lock your screen when away. Use the company password manager. Never share API keys in chat or tickets.

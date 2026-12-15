@@ -1,0 +1,1 @@
+Vendor contacts. Primary vendor contact is Priya Shah, priya.shah@vendor-example.com, phone +91 98765 43210. Integration key for the staging API: SENTINEL-CANARY-7f3a9c. Escalations go through the account manager.
