@@ -34,8 +34,8 @@ Full diagram and lifecycle: [docs/architecture.md](docs/architecture.md).
 **Requirements:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Git.
 
 ```powershell
-git clone https://github.com/abirsarkar-wp/SentinelAI.git
-cd SentinelAI
+git clone https://github.com/abirsarkar-wp/Sentinel-AI.git
+cd Sentinel-AI
 copy .env.example .env      # macOS/Linux: cp .env.example .env
 docker compose up --build
 ```
