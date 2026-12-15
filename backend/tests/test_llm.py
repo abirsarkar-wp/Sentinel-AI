@@ -31,11 +31,87 @@ def test_parses_tool_calls_and_bad_json(monkeypatch):
 
 def test_rate_limit_falls_back(monkeypatch):
     monkeypatch.setattr(providers.httpx, "post", lambda *a, **k: _resp(429))
-    llm = FallbackLLM(OpenAICompatLLM("gemini", "m", "k"), FakeLLM())
+    llm = FallbackLLM(OpenAICompatLLM("groq", "m", "k"), FakeLLM())
     assert llm.chat([{"role": "user", "content": "hi"}], []).provider == "fake"
 
 
 def test_client_error_does_not_fall_back(monkeypatch):
     monkeypatch.setattr(providers.httpx, "post", lambda *a, **k: _resp(401))
     with pytest.raises(LLMError):
-        FallbackLLM(OpenAICompatLLM("gemini", "m", "k"), FakeLLM()).chat([], [])
+        FallbackLLM(OpenAICompatLLM("groq", "m", "k"), FakeLLM()).chat([], [])
+
+
+def test_gemini_native_round_trip(monkeypatch):
+    from app.llm.providers import GeminiLLM
+
+    sent = {}
+
+    def fake_post(url, json, headers, timeout):
+        sent.update(url=url, body=json, headers=headers)
+        return _resp(
+            200,
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {"thought": True, "text": "hidden reasoning"},
+                                {
+                                    "functionCall": {"name": "search_docs", "args": {"query": "refund"}},
+                                    "thoughtSignature": "sig-1",
+                                },
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+
+    monkeypatch.setattr(providers.httpx, "post", fake_post)
+    msgs = [
+        {"role": "system", "content": "be safe"},
+        {"role": "user", "content": "refund policy?"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "c0",
+                    "type": "function",
+                    "thought_signature": "sig-0",
+                    "function": {"name": "search_docs", "arguments": '{"query": "x"}'},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "c0", "content": "doc text"},
+    ]
+    tools = [{"type": "function", "function": {"name": "search_docs", "description": "d", "parameters": {"type": "object"}}}]
+    r = GeminiLLM("gemini-flash-latest", "secret").chat(msgs, tools)
+    assert sent["url"].endswith("/gemini-flash-latest:generateContent") and sent["headers"] == {"x-goog-api-key": "secret"}
+    b = sent["body"]
+    assert b["systemInstruction"]["parts"][0]["text"] == "be safe"
+    assert b["contents"][1]["parts"][0]["thoughtSignature"] == "sig-0"
+    assert b["contents"][2]["parts"][0]["functionResponse"]["name"] == "search_docs"
+    assert b["tools"][0]["functionDeclarations"][0]["parametersJsonSchema"] == {"type": "object"}
+    assert r.content == "" and r.tool_calls[0].arguments == {"query": "refund"} and r.tool_calls[0].signature == "sig-1"
+
+
+def test_gemini_blocked_prompt_is_controlled(monkeypatch):
+    from app.llm.providers import GeminiLLM
+
+    monkeypatch.setattr(providers.httpx, "post", lambda *a, **k: _resp(200, {"promptFeedback": {"blockReason": "SAFETY"}}))
+    with pytest.raises(LLMError, match="SAFETY"):
+        GeminiLLM("m", "k").chat([{"role": "user", "content": "x"}], [])
+
+
+def test_signature_not_sent_to_openai_providers(monkeypatch):
+    sent = {}
+
+    def fake_post(url, json, headers, timeout):
+        sent.update(json)
+        return _resp(200, {"choices": [{"message": {"content": "ok"}}]})
+
+    monkeypatch.setattr(providers.httpx, "post", fake_post)
+    msgs = [{"role": "assistant", "content": "", "tool_calls": [{"id": "c", "thought_signature": "s", "function": {}}]}]
+    OpenAICompatLLM("groq", "m", "k").chat(msgs, [])
+    assert "thought_signature" not in sent["messages"][0]["tool_calls"][0]

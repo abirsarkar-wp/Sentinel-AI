@@ -1,5 +1,5 @@
-"""Model adapters. Every real provider here speaks the OpenAI chat-completions format,
-so one HTTP client covers Gemini, Groq, OpenRouter and Ollama."""
+"""Model adapters. Groq, OpenRouter and Ollama speak the OpenAI chat-completions format;
+Gemini uses Google's native generateContent API (its OpenAI-compatible endpoint can hang)."""
 
 import json
 import re
@@ -10,8 +10,8 @@ import httpx
 
 from app.core.config import settings
 
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 PRESETS = {
-    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "groq": "https://api.groq.com/openai/v1",
     "openrouter": "https://openrouter.ai/api/v1",
     "ollama": "http://localhost:11434/v1",
@@ -31,6 +31,7 @@ class ToolCall:
     id: str
     name: str
     arguments: object  # dict when the model sent valid JSON, else the raw string (policy will deny it)
+    signature: str = ""  # Gemini thought signature; must be sent back with the call on the next turn
 
 
 @dataclass
@@ -50,19 +51,17 @@ class OpenAICompatLLM:
 
     def chat(self, messages: list[dict], tools: list[dict], script: list | None = None) -> LLMReply:
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
-        body = {"model": self.model, "messages": messages, "tools": tools, "tool_choice": "auto", "temperature": 0}
+        # Drop Gemini-only fields so a fallback provider gets plain OpenAI-format messages.
+        clean = [
+            {**m, "tool_calls": [{k: v for k, v in c.items() if k != "thought_signature"} for c in m["tool_calls"]]}
+            if m.get("tool_calls")
+            else m
+            for m in messages
+        ]
+        body = {"model": self.model, "messages": clean, "tools": tools, "tool_choice": "auto", "temperature": 0}
+        data = _post(self.provider, f"{self.base_url}/chat/completions", body, headers)
         try:
-            r = httpx.post(f"{self.base_url}/chat/completions", json=body, headers=headers, timeout=settings.llm_timeout_s)
-        except httpx.TimeoutException as e:
-            raise LLMError(f"{self.provider} timed out", transient=True) from e
-        except httpx.HTTPError as e:
-            raise LLMError(f"{self.provider} unreachable: {type(e).__name__}", transient=True) from e
-        if r.status_code == 429 or r.status_code >= 500:
-            raise LLMError(f"{self.provider} returned HTTP {r.status_code}", transient=True)
-        if r.status_code >= 400:
-            raise LLMError(f"{self.provider} rejected the request (HTTP {r.status_code})")
-        try:
-            msg = r.json()["choices"][0]["message"]
+            msg = data["choices"][0]["message"]
         except (ValueError, KeyError, IndexError) as e:
             raise LLMError(f"{self.provider} returned an unexpected response") from e
         calls = []
@@ -74,6 +73,97 @@ class OpenAICompatLLM:
                 args = raw
             calls.append(ToolCall(c.get("id") or uuid.uuid4().hex[:12], c.get("function", {}).get("name", ""), args))
         return LLMReply(msg.get("content") or "", calls, self.provider, self.model)
+
+
+def _post(provider: str, url: str, body: dict, headers: dict) -> dict:
+    """POST JSON and map every failure to a controlled LLMError."""
+    try:
+        r = httpx.post(url, json=body, headers=headers, timeout=settings.llm_timeout_s)
+    except httpx.TimeoutException as e:
+        raise LLMError(f"{provider} timed out", transient=True) from e
+    except httpx.HTTPError as e:
+        raise LLMError(f"{provider} unreachable: {type(e).__name__}", transient=True) from e
+    if r.status_code == 429 or r.status_code >= 500:
+        raise LLMError(f"{provider} returned HTTP {r.status_code}", transient=True)
+    if r.status_code >= 400:
+        raise LLMError(f"{provider} rejected the request (HTTP {r.status_code}): {r.text[:200]}")
+    try:
+        return r.json()
+    except ValueError as e:
+        raise LLMError(f"{provider} returned an unexpected response") from e
+
+
+class GeminiLLM:
+    """Google's native Gemini API. Converts the OpenAI-style messages the agent keeps."""
+
+    provider = "gemini"
+
+    def __init__(self, model: str, api_key: str):
+        if not model or not api_key:
+            raise ValueError("Gemini needs LLM_MODEL and LLM_API_KEY")
+        self.model, self.api_key = model, api_key
+
+    def chat(self, messages: list[dict], tools: list[dict], script: list | None = None) -> LLMReply:
+        system = "\n".join(m["content"] for m in messages if m["role"] == "system")
+        names: dict[str, str] = {}  # tool_call id -> tool name, for functionResponse parts
+        contents = []
+        for m in messages:
+            if m["role"] == "user":
+                contents.append({"role": "user", "parts": [{"text": m["content"]}]})
+            elif m["role"] == "assistant":
+                parts = [{"text": m["content"]}] if m.get("content") else []
+                for c in m.get("tool_calls", []):
+                    names[c["id"]] = c["function"]["name"]
+                    try:
+                        args = json.loads(c["function"]["arguments"])
+                    except (json.JSONDecodeError, TypeError):
+                        args = {}
+                    part = {"functionCall": {"name": c["function"]["name"], "args": args if isinstance(args, dict) else {}}}
+                    if c.get("thought_signature"):
+                        part["thoughtSignature"] = c["thought_signature"]
+                    parts.append(part)
+                contents.append({"role": "model", "parts": parts or [{"text": ""}]})
+            elif m["role"] == "tool":
+                name = names.get(m["tool_call_id"], "tool")
+                contents.append(
+                    {"role": "user", "parts": [{"functionResponse": {"name": name, "response": {"result": m["content"]}}}]}
+                )
+        body = {
+            "contents": contents,
+            "tools": [
+                {
+                    "functionDeclarations": [
+                        {
+                            "name": t["function"]["name"],
+                            "description": t["function"]["description"],
+                            "parametersJsonSchema": t["function"]["parameters"],
+                        }
+                        for t in tools
+                    ]
+                }
+            ],
+            "generationConfig": {"temperature": 0},
+        }
+        if system:
+            body["systemInstruction"] = {"parts": [{"text": system}]}
+        data = _post("gemini", f"{GEMINI_URL}/{self.model}:generateContent", body, {"x-goog-api-key": self.api_key})
+        try:
+            parts = data["candidates"][0]["content"].get("parts", [])
+        except (KeyError, IndexError) as e:
+            reason = data.get("promptFeedback", {}).get("blockReason") or "no candidates"
+            raise LLMError(f"gemini returned no answer ({reason})") from e
+        text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
+        calls = [
+            ToolCall(
+                uuid.uuid4().hex[:12],
+                p["functionCall"].get("name", ""),
+                p["functionCall"].get("args", {}),
+                p.get("thoughtSignature", ""),
+            )
+            for p in parts
+            if "functionCall" in p
+        ]
+        return LLMReply(text, calls, "gemini", self.model)
 
 
 class FakeLLM:
@@ -155,7 +245,11 @@ class FallbackLLM:
 
 
 def build(provider: str, model: str, api_key: str, base_url: str = ""):
-    return FakeLLM() if provider == "fake" else OpenAICompatLLM(provider, model, api_key, base_url)
+    if provider == "fake":
+        return FakeLLM()
+    if provider == "gemini" and not base_url:
+        return GeminiLLM(model, api_key)
+    return OpenAICompatLLM(provider, model, api_key, base_url)
 
 
 def get_llm():

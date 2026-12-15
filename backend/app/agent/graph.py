@@ -70,7 +70,10 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
         if reply.tool_calls:
             c = reply.tool_calls[0]  # shortcut: one tool call per step; raise if you need parallel calls
             args = c.arguments if isinstance(c.arguments, str) else json.dumps(c.arguments)
-            msg["tool_calls"] = [{"id": c.id, "type": "function", "function": {"name": c.name, "arguments": args}}]
+            call = {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": args}}
+            if c.signature:
+                call["thought_signature"] = c.signature
+            msg["tool_calls"] = [call]
         return {
             "messages": state["messages"] + [msg],
             "steps": state.get("steps", 0) + 1,
