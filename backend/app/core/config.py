@@ -28,7 +28,7 @@ class Settings:
     fallback_provider: str = os.getenv("FALLBACK_PROVIDER", "")
     fallback_model: str = os.getenv("FALLBACK_MODEL", "")
     fallback_api_key: str = os.getenv("FALLBACK_API_KEY", "")
-    llm_timeout_s: float = float(os.getenv("LLM_TIMEOUT_S", "30"))
+    llm_timeout_s: float = float(os.getenv("LLM_TIMEOUT_S", "90"))
     max_input_chars: int = int(os.getenv("MAX_INPUT_CHARS", "4000"))
     approval_ttl_s: int = int(os.getenv("APPROVAL_TTL_S", "900"))
     rate_limit_per_min: int = int(os.getenv("RATE_LIMIT_PER_MIN", "120"))

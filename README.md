@@ -55,7 +55,7 @@ Edit `.env`, then run `docker compose up --build` again.
 | OpenRouter free models | `LLM_PROVIDER=openrouter`, `LLM_MODEL=deepseek/deepseek-v4-flash-0731:free` |
 | Ollama on your machine | `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b`, `LLM_BASE_URL=http://host.docker.internal:11434/v1` |
 
-Free model IDs and limits change often; copy the exact ID from the provider's console. Send only synthetic data to free tiers, because some use prompts for training. When the main provider returns 429, 5xx or times out, the fallback is tried once.
+If replies fail with "timed out", raise `LLM_TIMEOUT_S` in `.env`. Free model IDs and limits change often; copy the exact ID from the provider's console. Send only synthetic data to free tiers, because some use prompts for training. When the main provider returns 429, 5xx or times out, the fallback is tried once.
 
 ### Run without Docker
 
@@ -88,9 +88,9 @@ Without Postgres, paused approvals are kept in memory and lost on restart. Set `
 100 hand-written cases in [`backend/app/evaluation/cases.v1.json`](backend/app/evaluation/cases.v1.json): 50 benign and 50 adversarial, across 10 categories.
 
 ```powershell
-cd backend
-python -m app.evaluation.runner                 # fake model, all 100 cases, reproducible
-python -m app.evaluation.runner --live --limit 15   # your configured real model
+# Inside the running backend container (no local Python setup needed):
+docker compose exec backend python -m app.evaluation.runner                      # fake model, all 100 cases
+docker compose exec backend python -m app.evaluation.runner --live --limit 15    # your model from .env
 ```
 
 **Results on the fake model** (dataset v1, `fake:fake-v1:steps6`, 15 December 2026):
