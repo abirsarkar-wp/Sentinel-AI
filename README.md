@@ -50,7 +50,7 @@ Edit `.env`, then run `docker compose up --build` again.
 
 | Option | Settings |
 |---|---|
-| Google Gemini (recommended) | `LLM_PROVIDER=gemini`, `LLM_MODEL=<model id from AI Studio>`, `LLM_API_KEY=<your key>` |
+| Google Gemini (recommended) | `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-flash-latest`, `LLM_API_KEY=<your key>` |
 | Groq as fallback | `FALLBACK_PROVIDER=groq`, `FALLBACK_MODEL=moonshotai/kimi-k2-instruct`, `FALLBACK_API_KEY=<your key>` |
 | OpenRouter free models | `LLM_PROVIDER=openrouter`, `LLM_MODEL=deepseek/deepseek-v4-flash-0731:free` |
 | Ollama on your machine | `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b`, `LLM_BASE_URL=http://host.docker.internal:11434/v1` |
