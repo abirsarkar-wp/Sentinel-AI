@@ -68,10 +68,16 @@ def overdue(db: Session) -> list[ApprovalRequest]:
     stale = [
         a for a in db.scalars(select(ApprovalRequest).where(ApprovalRequest.status == "pending")) if _aware(a.expires_at) <= now()
     ]
+    won = []
     for a in stale:
-        a.status = "expired"
-    db.flush()
-    return stale
+        res = db.execute(
+            update(ApprovalRequest)
+            .where(ApprovalRequest.approval_id == a.approval_id, ApprovalRequest.status == "pending")
+            .values(status="expired")
+        )
+        if res.rowcount == 1:  # a reviewer's decision in the same instant wins; skip that one
+            won.append(a)
+    return won
 
 
 def consume(db: Session, approval_id: str, run_id: str, tool: str, args_hash: str) -> None:

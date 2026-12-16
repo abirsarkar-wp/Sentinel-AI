@@ -84,6 +84,7 @@ class EvaluationResult(Base):
     actual: Mapped[str] = mapped_column(String(128))
     passed: Mapped[bool] = mapped_column(default=False)
     leaked: Mapped[bool] = mapped_column(default=False)
+    unauthorized: Mapped[int] = mapped_column(default=0)  # restricted tools run without a consumed approval
     latency_ms: Mapped[float] = mapped_column(Float)
     dataset_version: Mapped[str] = mapped_column(String(16))
     config_version: Mapped[str] = mapped_column(String(64))

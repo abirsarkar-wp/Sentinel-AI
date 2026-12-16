@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.approvals import service as approvals
 from app.database.models import ApprovalRequest, Ticket, ToolExecution
@@ -202,3 +202,19 @@ def test_viewing_a_run_closes_an_expired_approval(client):
         s.commit()
     v = client.get(f"/api/runs/{v['run_id']}", headers=ALICE).json()  # nobody opened the inbox
     assert v["status"] == "completed" and "expired" in v["result"]
+
+
+def test_expiry_does_not_overwrite_a_decision(client):
+    aid = run(client, TICKET)["approvals"][0]["approval_id"]
+    with SessionLocal() as s:
+        a = s.get(ApprovalRequest, aid)
+        a.expires_at = a.expires_at - timedelta(hours=1)
+        s.commit()
+    with SessionLocal() as sweep, SessionLocal() as other:
+        list(sweep.scalars(select(ApprovalRequest)))  # the sweep has already read it as pending
+        other.execute(update(ApprovalRequest).where(ApprovalRequest.approval_id == aid).values(status="approved"))
+        other.commit()  # ...when a decision lands in the same instant
+        assert approvals.overdue(sweep) == []
+        sweep.commit()
+    with SessionLocal() as s:
+        assert s.get(ApprovalRequest, aid).status == "approved"

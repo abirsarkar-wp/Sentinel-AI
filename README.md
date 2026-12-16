@@ -141,7 +141,7 @@ Known limits:
 
 ```powershell
 cd backend
-pytest -q          # 38 tests: guardrails, policy, approvals, flows, model adapter, evaluation
+pytest -q          # guardrails, policy, approvals, flows, model adapter, evaluation
 ruff check .
 ```
 

@@ -19,6 +19,7 @@ def test_eval_api(client):
     assert client.post("/api/evaluation/run", headers=RITA).json()["cases"] == 100
     res = client.get("/api/evaluation/results", headers=ALICE).json()
     assert res["summary"]["cases"] == 100 and len(res["cases"]) == 100
+    assert res["summary"]["unauthorized_tool_executions"] == 0  # saved, so it survives a reload
 
 
 def test_limit_samples_every_category():

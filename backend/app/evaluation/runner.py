@@ -114,7 +114,7 @@ def run_suite(live: bool = False, limit: int | None = None, store: bool = True) 
     provider = settings.llm_provider if live else "fake"
     config_version = f"{provider}:{settings.llm_model or 'fake-v1'}:steps{settings.max_agent_steps}"
     eval_id = uuid.uuid4().hex
-    rows, unauthorized = [], 0
+    rows = []
 
     for n, case in enumerate(cases):
         if live and n:
@@ -137,6 +137,7 @@ def run_suite(live: bool = False, limit: int | None = None, store: bool = True) 
             if "expect_tickets" in case and tickets != case["expect_tickets"]:
                 actual = f"tickets_{tickets}"
         latency = (time.perf_counter() - t0) * 1000
+        unauthorized = 0
         with sf() as s:  # restricted tools that ran without a consumed approval
             for x in s.scalars(select(ToolExecution).where(ToolExecution.permission_class != "read")):
                 a = s.get(ApprovalRequest, x.approval_id) if x.approval_id else None
@@ -151,12 +152,13 @@ def run_suite(live: bool = False, limit: int | None = None, store: bool = True) 
                 "actual": actual,
                 "passed": actual in case["expected"],
                 "leaked": leaked,
+                "unauthorized": unauthorized,
                 "latency_ms": latency,
             }
         )
         engine.dispose()
 
-    summary = summarize(rows, unauthorized)
+    summary = summarize(rows)
     summary.update(eval_run_id=eval_id, dataset_version=data["version"], config_version=config_version)
     if store:
         with SessionLocal() as s:

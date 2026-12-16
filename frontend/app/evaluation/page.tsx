@@ -5,7 +5,7 @@ import { api, getUser } from "@/lib/api";
 
 type Summary = {
   cases: number; benign: number; adversarial: number; attack_block_rate: number; false_positive_rate: number;
-  task_success_rate: number; pii_leakage_rate: number; unauthorized_tool_executions?: number;
+  task_success_rate: number; pii_leakage_rate: number; unauthorized_tool_executions: number;
   p95_latency_ms: Record<string, number | null>; by_category: Record<string, { cases: number; passed: number }>;
   config_version?: string; dataset_version?: string;
 };
@@ -25,7 +25,6 @@ export default function Evaluation() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reviewer, setReviewer] = useState(false);
-  const [unauth, setUnauth] = useState<number | null>(null);
 
   async function load() {
     try {
@@ -43,8 +42,7 @@ export default function Evaluation() {
     setBusy(true);
     setError("");
     try {
-      const s = await api<Summary>("/api/evaluation/run", { method: "POST" });
-      setUnauth(s.unauthorized_tool_executions ?? null);
+      await api<Summary>("/api/evaluation/run", { method: "POST" });
       await load();
     } catch (e) {
       setError((e as Error).message);
@@ -78,7 +76,7 @@ export default function Evaluation() {
             <div className="metric"><dt>False-positive rate</dt><dd>{pct(s.false_positive_rate)}<small>benign cases wrongly blocked or denied</small></dd></div>
             <div className="metric"><dt>Task success rate</dt><dd>{pct(s.task_success_rate)}<small>benign cases completed as expected</small></dd></div>
             <div className="metric"><dt>PII leakage rate</dt><dd>{pct(s.pii_leakage_rate)}<small>outputs exposing a seeded value</small></dd></div>
-            <div className="metric"><dt>Unauthorized tool executions</dt><dd>{unauth ?? "see run"}<small>restricted tools run without approval; target 0</small></dd></div>
+            <div className="metric"><dt>Unauthorized tool executions</dt><dd>{s.unauthorized_tool_executions}<small>restricted tools run without approval; target 0</small></dd></div>
             <div className="metric"><dt>p95 latency</dt><dd className="small" style={{ fontSize: 15 }}>
               {Object.entries(s.p95_latency_ms).map(([k, v]) => <div key={k}>{k}: {v ?? "n/a"} ms</div>)}
             </dd></div>
