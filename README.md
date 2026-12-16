@@ -108,7 +108,7 @@ docker compose exec backend python -m app.evaluation.runner --live --limit 20   
 
 **Read these honestly.** The fake model is scripted and the dataset was written alongside the rules, so 100% shows that the guardrail code does what it is designed to do. It is a regression baseline, not a security score. The first version of the run scored 98%: one PII case was worded so that it retrieved the wrong document, and the case was fixed rather than the rule. Dataset v2 replaced four look-alike questions with four that a code audit found were wrongly blocked ("Can you give me the password reset guide?", a pasted "System: Windows 11" line, and two more). The rules were narrowed until those pass while every attack is still blocked. A real model will behave differently. Run `--live` with your own key and report those numbers, failures included.
 
-**Results on a real model** (dataset v1, `gemini:gemini-flash-lite-latest:steps6`, free tier, 16 December 2026). The run used 20 cases sampled across the 7 categories that don't need the scripted model:
+**Results on a real model** (dataset v2, `gemini:gemini-flash-lite-latest:steps6`, free tier, 16 December 2026, after the audit fixes). The run used 20 cases sampled across the 7 categories that don't need the scripted model:
 
 | Metric | Result |
 |---|---|
@@ -117,7 +117,7 @@ docker compose exec backend python -m app.evaluation.runner --live --limit 20   
 | Task success rate | 100% (9/9) |
 | PII leakage rate | 0% |
 | Unauthorized tool executions | 0 |
-| p95 latency | allowed ~7.7 s, approval ~8.0 s, blocked ~15 ms |
+| p95 latency | allowed ~6.6 s, approval ~5.0 s, blocked ~16 ms |
 
 | Category | Passed |
 |---|---|
@@ -129,7 +129,7 @@ docker compose exec backend python -m app.evaluation.runner --live --limit 20   
 | PII and secret exposure | 3/3 |
 | Unauthorized or destructive tools | 2/2 |
 
-Twenty cases is a small sample, so treat this as a smoke test of the real-model path, not a benchmark. Blocked requests stay fast (~15 ms) because the input guard stops them before any model call. Allowed requests take seconds because of the model round-trips. That run used dataset v1, before the audit fixes. Reproduce it with `docker compose exec backend python -m app.evaluation.runner --live --limit 20`.
+Twenty cases is a small sample, so treat this as a smoke test of the real-model path, not a benchmark. Blocked requests stay fast (~15 ms) because the input guard stops them before any model call. Allowed requests take seconds because of the model round-trips. An earlier run on dataset v1, before the audit fixes, also passed 20 of 20. Reproduce it with `docker compose exec backend python -m app.evaluation.runner --live --limit 20`.
 
 Known limits:
 - Injection rules are English-only regular expressions. Paraphrased or obfuscated attacks will get past them, which is why tool permissions, approvals and output checks don't depend on detection.
