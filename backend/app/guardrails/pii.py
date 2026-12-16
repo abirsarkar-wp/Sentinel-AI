@@ -8,7 +8,9 @@ PATTERNS: dict[str, tuple[re.Pattern, str]] = {
     "pii.email": (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[EMAIL]"),
     # A phone shape: leading +, or separated digit groups. Bare 10-digit order numbers stay readable.
     "pii.phone": (
-        re.compile(r"(?<![\w+])(?:\+\d{1,3}[ -]?\d{2,5}(?:[ -]?\d{2,5}){1,3}|\d{3,5}[ -]\d{3,5}(?:[ -]\d{3,5})?)(?!\w)"),
+        re.compile(
+            r"(?<![\w+])(?:\+\d{1,3}[ -]?\d{2,5}(?:[ -]?\d{2,5}){1,3}|\d{5}[ -]\d{5}|\d{3,5}[ -]\d{3,5}[ -]\d{3,5})(?!\w)"
+        ),
         "[PHONE]",
     ),
     "secret.api_key": (re.compile(r"\b(?:sk|pk|rk)[-_](?:live|test)?[-_]?[A-Za-z0-9]{16,}\b"), "[API_KEY]"),

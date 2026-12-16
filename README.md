@@ -44,7 +44,7 @@ docker compose up --build
 
 Open http://localhost:3000. The API is at http://localhost:8000 and its interactive docs at http://localhost:8000/docs.
 
-It starts on the **fake model**, which needs no key and costs nothing. Use the user switcher in the top bar: `alice` and `bob` are users, `rita` is the reviewer.
+It starts on the **fake model**, which needs no key and costs nothing. Use the user switcher in the top bar: `alice` and `bob` are users, `rita` is the reviewer. If you change the keys in `.env`, paste the new key into the key box next to the switcher. The app only listens on your own machine (`127.0.0.1`), so other devices on your network can't reach it.
 
 ### Use a real model (free)
 

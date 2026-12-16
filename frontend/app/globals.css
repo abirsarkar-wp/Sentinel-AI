@@ -131,3 +131,6 @@ tr:last-child td { border-bottom: 0; }
   @keyframes settle { from { opacity: 0; transform: translateY(-4px); } }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.key-input { width: 150px; padding: 4px 8px; border-radius: 6px; border: 1px solid #4a5868; background: #2b3746; color: #fff; font: inherit; font-size: 13px; }
+.key-input::placeholder { color: #9aa7b5; }
+.key-save { padding: 4px 10px; font-size: 13px; }

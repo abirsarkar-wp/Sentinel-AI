@@ -36,7 +36,8 @@ def run_agent(body: RunRequest, user: User = Depends(current_user), r=Depends(ru
 
 
 @router.get("/api/runs/{run_id}")
-def get_run(run_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def get_run(run_id: str, user: User = Depends(current_user), db: Session = Depends(get_db), r=Depends(runner)):
+    r.expire_overdue()
     view = run_view(db, run_id)
     if view is None or (view["user_id"] != user.id and user.role != "reviewer"):
         raise HTTPException(404, "Run not found")

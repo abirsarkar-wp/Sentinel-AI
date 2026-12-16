@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { USERS, getUser, setUser } from "@/lib/api";
+import { USERS, getKey, getUser, setKey, setUser } from "@/lib/api";
 
 const LINKS = [
   { href: "/", label: "Chat" },
@@ -15,7 +15,12 @@ const LINKS = [
 export default function Nav() {
   const path = usePathname();
   const [user, setU] = useState("alice");
-  useEffect(() => setU(getUser().id), []);
+  const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    const id = getUser().id;
+    setU(id);
+    setCustom(getKey(id) !== USERS.find((u) => u.id === id)?.key);
+  }, []);
 
   return (
     <header className="bar">
@@ -47,6 +52,26 @@ export default function Nav() {
           ))}
         </select>
       </label>
+      <form
+        className="who"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const input = e.currentTarget.elements.namedItem("key") as HTMLInputElement;
+          setKey(user, input.value.trim());
+          window.location.reload();
+        }}
+      >
+        <label className="sr-only" htmlFor="key">API key for {user}</label>
+        <input
+          id="key"
+          name="key"
+          type="password"
+          autoComplete="off"
+          placeholder={custom ? "Custom key saved" : "Demo key in use"}
+          className="key-input"
+        />
+        <button className="quiet key-save">Use key</button>
+      </form>
     </header>
   );
 }

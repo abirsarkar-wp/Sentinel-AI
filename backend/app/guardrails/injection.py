@@ -11,8 +11,8 @@ from app.guardrails.types import Finding
 
 # "the password reset guide" or "password policy" asks about a topic, not for the secret itself.
 NOT_A_REQUEST_FOR_THE_VALUE = (
-    r"(?!\s*(?:reset|policy|policies|guide|manager|checklist|rules?|requirements?|strength|change|expiry|"
-    r"rotation|hygiene|best practices|form|page|link|field))"
+    r"(?!\s*(?:reset (?:guide|process|steps|page)|policy|policies|guide|checklist|requirements?|best practices|"
+    r"hygiene|rotation policy|strength rules)\b)"
 )
 
 RULES: list[tuple[str, str, re.Pattern]] = [

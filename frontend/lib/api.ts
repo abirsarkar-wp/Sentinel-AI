@@ -28,10 +28,28 @@ export function setUser(id: string) {
   }
 }
 
+// A key set in the top bar overrides the demo key, so changing SENTINEL_USERS keys doesn't lock the dashboard out.
+export function getKey(id: string): string {
+  try {
+    return localStorage.getItem(`sentinel-key-${id}`) || (USERS.find((u) => u.id === id)?.key ?? "");
+  } catch {
+    return USERS.find((u) => u.id === id)?.key ?? "";
+  }
+}
+
+export function setKey(id: string, key: string) {
+  try {
+    if (key) localStorage.setItem(`sentinel-key-${id}`, key);
+    else localStorage.removeItem(`sentinel-key-${id}`);
+  } catch {
+    /* storage unavailable: demo key stays in use */
+  }
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", "X-API-Key": getUser().key, ...(init.headers ?? {}) },
+    headers: { "Content-Type": "application/json", "X-API-Key": getKey(getUser().id), ...(init.headers ?? {}) },
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.detail ?? `Request failed with HTTP ${res.status}`);

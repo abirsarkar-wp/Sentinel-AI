@@ -19,14 +19,14 @@ services:
     environment:
       DATABASE_URL: postgresql://sentinel:sentinel@db:5432/sentinel
       DOCS_DIR: /app/data/docs
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]  # this machine only: the demo keys are public
     depends_on:
       db: { condition: service_healthy }
     extra_hosts: ["host.docker.internal:host-gateway"]  # lets the backend reach Ollama on your machine
 
   frontend:
     build: { context: frontend, args: { NEXT_PUBLIC_API_URL: "http://localhost:8000" } }
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     depends_on: [backend]
 
 volumes:

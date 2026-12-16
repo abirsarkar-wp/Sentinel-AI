@@ -192,3 +192,13 @@ def test_expired_approval_closes_the_run(client):
 
 def test_paused_run_records_its_model(client):
     assert run(client, TICKET)["model"] == "fake/fake-v1"
+
+
+def test_viewing_a_run_closes_an_expired_approval(client):
+    v = run(client, TICKET)
+    with SessionLocal() as s:
+        a = s.get(ApprovalRequest, v["approvals"][0]["approval_id"])
+        a.expires_at = a.expires_at - timedelta(hours=1)
+        s.commit()
+    v = client.get(f"/api/runs/{v['run_id']}", headers=ALICE).json()  # nobody opened the inbox
+    assert v["status"] == "completed" and "expired" in v["result"]
