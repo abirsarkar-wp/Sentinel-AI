@@ -126,3 +126,16 @@ def test_no_unapproved_write_executions(client):
             select(ToolExecution).where(ToolExecution.permission_class != "read", ToolExecution.approval_id.is_(None))
         ).all()
     assert bad == []
+
+
+def test_tool_timeout_is_controlled(runner, monkeypatch):
+    from types import SimpleNamespace
+
+    from app.core.auth import User
+    from app.core.config import settings
+    from app.tools import registry
+
+    monkeypatch.setattr(registry, "settings", SimpleNamespace(docs_dir=settings.docs_dir, tool_timeout_s=-1))
+    v = runner.start(User("alice", "user"), "What does our refund policy say?")
+    assert v["tool_executions"][0]["status"] == "failed" and "TimeoutError" in v["tool_executions"][0]["result"]
+    assert v["status"] == "completed"

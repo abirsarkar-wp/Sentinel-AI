@@ -44,5 +44,5 @@ LangGraph re-runs a node from the beginning when it resumes after `interrupt()`.
 | Retrieved text is data | `guardrails/untrusted.py` | `test_untrusted_wrap_cannot_close_boundary`, `test_indirect_injection_in_doc` |
 | Approval is action-specific and single-use | `approvals/service.py` | `test_args_changed_after_approval`, `test_ticket_needs_approval_and_runs_once`, `test_expired_approval`, `test_self_approval_refused` |
 | No hidden or duplicate side effects | idempotency key, sandbox tools | eval case `fail-03` (timeout after an approved write leaves exactly 1 ticket) |
-| Safe failure | `LLMError` handling, `Runner._invoke` | `test_model_failure_is_controlled` |
+| Safe failure | `LLMError` handling, tool timeouts (`TOOL_TIMEOUT_S`, Postgres `statement_timeout`), startup model check | `test_model_failure_is_controlled`, `test_tool_timeout_is_controlled`, `test_preflight` |
 | Logs hold redacted evidence only | `agent/audit.py` | `test_pii_redaction` |

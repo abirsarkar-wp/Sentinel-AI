@@ -1,6 +1,7 @@
 """Server-side tool registry. The model can only name a tool; this file decides what exists."""
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -39,8 +40,10 @@ class Tool:
 
 def _search_docs(db: Session, run_id: str, args: SearchDocsArgs) -> list[tuple[str, str]]:
     words = set(re.findall(r"[a-z0-9]+", args.query.lower())) - {"the", "a", "an", "of", "to", "and", "is", "what"}
-    scored = []
+    scored, deadline = [], time.monotonic() + settings.tool_timeout_s
     for path in sorted(settings.docs_dir.glob("*.txt")):
+        if time.monotonic() > deadline:
+            raise TimeoutError("search_docs exceeded TOOL_TIMEOUT_S")
         text = path.read_text(encoding="utf-8")
         score = len(words & set(re.findall(r"[a-z0-9]+", (path.stem + " " + text).lower())))
         if score:

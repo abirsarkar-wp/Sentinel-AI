@@ -57,7 +57,7 @@ Edit `.env`, then run `docker compose up --build` again.
 | OpenRouter free models | `LLM_PROVIDER=openrouter`, `LLM_MODEL=deepseek/deepseek-v4-flash-0731:free` |
 | Ollama on your machine | `LLM_PROVIDER=ollama`, `LLM_MODEL=qwen3:4b`, `LLM_BASE_URL=http://host.docker.internal:11434/v1` |
 
-If replies fail with "timed out", raise `LLM_TIMEOUT_S` in `.env`. Free model IDs and limits change often; copy the exact ID from the provider's console. Send only synthetic data to free tiers, because some use prompts for training. When the main provider returns 429, 5xx or times out, the fallback is tried once.
+If replies fail with "timed out", raise `LLM_TIMEOUT_S` in `.env`. At startup the backend checks the configured model: it refuses to start if Gemini says the model isn't available to your key, or if an Ollama model can't call tools. Free model IDs and limits change often; copy the exact ID from the provider's console. Send only synthetic data to free tiers, because some use prompts for training. When the main provider returns 429, 5xx or times out, the fallback is tried once.
 
 ### Run without Docker
 

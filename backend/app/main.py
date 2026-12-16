@@ -9,7 +9,7 @@ from app.agent.service import Runner
 from app.api.routes import router
 from app.core.config import settings
 from app.database.session import SessionLocal
-from app.llm.providers import get_llm
+from app.llm.providers import get_llm, preflight
 
 
 def _checkpointer(stack: ExitStack):
@@ -33,6 +33,9 @@ def _checkpointer(stack: ExitStack):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     with ExitStack() as stack:
+        preflight(settings.llm_provider, settings.llm_model, settings.llm_api_key, settings.llm_base_url)
+        if settings.fallback_provider:
+            preflight(settings.fallback_provider, settings.fallback_model, settings.fallback_api_key)
         graph = build_graph(SessionLocal, get_llm(), _checkpointer(stack))
         app.state.runner = Runner(SessionLocal, graph, settings.llm_provider)
         yield

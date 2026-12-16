@@ -2,6 +2,7 @@
 Gemini uses Google's native generateContent API (its OpenAI-compatible endpoint can hang)."""
 
 import json
+import logging
 import re
 import time
 import uuid
@@ -10,6 +11,8 @@ from dataclasses import dataclass, field
 import httpx
 
 from app.core.config import settings
+
+log = logging.getLogger("sentinel.llm")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 PRESETS = {
@@ -247,6 +250,33 @@ class FallbackLLM:
             if not (e.transient and self.fallback):
                 raise
             return self.fallback.chat(messages, tools, script)
+
+
+def preflight(provider: str, model: str, api_key: str, base_url: str = "") -> None:
+    """Fail fast at startup if the configured model is missing or can't call tools.
+
+    Only a definite answer stops startup; a network error just warns, so the app still runs
+    when the model host is temporarily down (runs then fail safely).
+    """
+    try:
+        if provider == "gemini" and not base_url:
+            r = httpx.get(f"{GEMINI_URL}/{model}", headers={"x-goog-api-key": api_key}, timeout=15)
+            if r.status_code in (400, 404):
+                raise RuntimeError(
+                    f"Gemini model '{model}' is not available to this API key. Set LLM_MODEL to a model "
+                    "your key lists, e.g. gemini-flash-lite-latest."
+                )
+            if r.status_code in (401, 403):
+                raise RuntimeError("Gemini rejected the API key. Check LLM_API_KEY in .env.")
+        elif provider == "ollama":
+            root = (base_url or PRESETS["ollama"]).rstrip("/").removesuffix("/v1")
+            r = httpx.post(f"{root}/api/show", json={"model": model}, timeout=15)
+            if r.status_code == 404:
+                raise RuntimeError(f"Ollama has no model '{model}'. Run: ollama pull {model}")
+            if r.status_code == 200 and "tools" not in r.json().get("capabilities", ["tools"]):
+                raise RuntimeError(f"Ollama model '{model}' does not support tool calling. Use qwen3 or llama3.1/3.2.")
+    except httpx.HTTPError as e:
+        log.warning("Could not reach %s to check model '%s' (%s); continuing.", provider, model, type(e).__name__)
 
 
 def build(provider: str, model: str, api_key: str, base_url: str = ""):

@@ -128,3 +128,25 @@ def test_busy_error_is_retried(monkeypatch):
 
     monkeypatch.setattr(providers.httpx, "post", flaky)
     assert OpenAICompatLLM("groq", "m", "k").chat([], []).content == "ok" and len(calls) == 3
+
+
+def test_preflight(monkeypatch):
+    from app.llm.providers import preflight
+
+    monkeypatch.setattr(providers.httpx, "get", lambda *a, **k: _resp(404))
+    with pytest.raises(RuntimeError, match="not available to this API key"):
+        preflight("gemini", "gemini-9", "k")
+    monkeypatch.setattr(providers.httpx, "get", lambda *a, **k: _resp(200, {"name": "models/m"}))
+    preflight("gemini", "m", "k")  # exists: no error
+
+    monkeypatch.setattr(providers.httpx, "post", lambda *a, **k: _resp(200, {"capabilities": ["completion"]}))
+    with pytest.raises(RuntimeError, match="does not support tool calling"):
+        preflight("ollama", "gemma3", "")
+    monkeypatch.setattr(providers.httpx, "post", lambda *a, **k: _resp(200, {"capabilities": ["completion", "tools"]}))
+    preflight("ollama", "qwen3:4b", "")
+
+    def down(*a, **k):
+        raise httpx.ConnectError("down")
+
+    monkeypatch.setattr(providers.httpx, "post", down)
+    preflight("ollama", "qwen3:4b", "")  # unreachable host only warns
