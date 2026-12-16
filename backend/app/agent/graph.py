@@ -43,7 +43,6 @@ class State(TypedDict, total=False):
     succeeded: list[str]
     status: str
     final: str
-    model: str
 
 
 def _tool_msg(call_id: str, content: str) -> dict:
@@ -66,6 +65,9 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
                 update_run(s, state["run_id"], status="failed", result_summary=msg)
                 s.commit()
             return {"status": "failed", "final": msg}
+        with db() as s:
+            update_run(s, state["run_id"], model=f"{reply.provider}/{reply.model}")
+            s.commit()
         msg: dict[str, Any] = {"role": "assistant", "content": reply.content}
         if reply.tool_calls:
             c = reply.tool_calls[0]  # shortcut: one tool call per step; raise if you need parallel calls
@@ -77,7 +79,6 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
         return {
             "messages": state["messages"] + [msg],
             "steps": state.get("steps", 0) + 1,
-            "model": f"{reply.provider}/{reply.model}",
         }
 
     def after_agent(state: State) -> str:
@@ -138,8 +139,10 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
         if decision != "approved":
             return {
                 "pending": None,
-                "final": f"A reviewer rejected the {p['tool']} request. No changes were made.",
-                "messages": state["messages"] + [_tool_msg(p["call_id"], "REJECTED by reviewer")],
+                "final": f"The {p['tool']} request "
+                + ("expired before anyone approved it" if decision == "expired" else "was rejected by a reviewer")
+                + ". No changes were made.",
+                "messages": state["messages"] + [_tool_msg(p["call_id"], f"{str(decision).upper()}: not approved")],
             }
         return {}
 
@@ -194,6 +197,9 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
                 result = "\n".join(parts) or "No matching documents."
             else:
                 result = str(out)
+            # The model is a third party: it gets the redacted text, never the raw secrets or PII.
+            result, redactions = pii.redact(result)
+            findings += [Finding(f.rule_id, f.risk, f.decision, f"Before the model: {f.reason}") for f in redactions]
         for f in findings:
             log(s, state["run_id"], "retrieval", f)
         s.add(
@@ -205,7 +211,7 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
                 status=status,
                 approval_id=p["approval_id"],
                 idempotency_key=key,
-                result_summary=pii.redact(result)[0][:2000],
+                result_summary=result[:2000],
             )
         )
         return result
@@ -218,7 +224,7 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
         with db() as s:
             for f in res.findings or [Finding("output.pass", "low", "allow", "No output issues found")]:
                 log(s, state["run_id"], "output", f)
-            update_run(s, state["run_id"], status="completed", result_summary=res.text[:2000], model=state.get("model", ""))
+            update_run(s, state["run_id"], status="completed", result_summary=res.text[:2000])
             s.commit()
         return {"status": "completed", "final": res.text}
 

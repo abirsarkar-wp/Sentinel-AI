@@ -43,25 +43,9 @@ def get_run(run_id: str, user: User = Depends(current_user), db: Session = Depen
     return view
 
 
-@router.get("/api/runs")
-def list_runs(user: User = Depends(current_user), db: Session = Depends(get_db), limit: int = Query(20, le=100)):
-    q = select(AgentRun).order_by(AgentRun.started_at.desc()).limit(limit)
-    if user.role != "reviewer":
-        q = q.where(AgentRun.user_id == user.id)
-    return [
-        {
-            "run_id": r.run_id,
-            "user_id": r.user_id,
-            "status": r.status,
-            "input": r.input_redacted[:120],
-            "started_at": r.started_at.isoformat(),
-        }
-        for r in db.scalars(q)
-    ]
-
-
 @router.get("/api/approvals")
-def list_approvals(status: str = "pending", _: User = Depends(reviewer), db: Session = Depends(get_db)):
+def list_approvals(status: str = "pending", _: User = Depends(reviewer), db: Session = Depends(get_db), r=Depends(runner)):
+    r.expire_overdue()
     q = select(ApprovalRequest).order_by(ApprovalRequest.created_at.desc()).limit(100)
     if status != "all":
         q = q.where(ApprovalRequest.status == status)

@@ -51,8 +51,20 @@ class Runner:
         self._invoke(run_id, state, t0)
         return self.get(run_id)
 
+    def expire_overdue(self) -> None:
+        """Expired approvals end their runs safely instead of leaving them waiting forever."""
+        with self.sf() as s:
+            stale = approvals.overdue(s)
+            for a in stale:
+                log(s, a.run_id, "approval", Finding("approval.expired", "medium", "deny", f"{a.tool_name} approval expired"))
+            s.commit()
+            run_ids = [a.run_id for a in stale]
+        for run_id in run_ids:
+            self._invoke(run_id, Command(resume="expired"), time.perf_counter())
+
     def decide(self, reviewer: User, approval_id: str, approve: bool) -> dict:
         """Record the reviewer's decision, then resume the paused run."""
+        self.expire_overdue()
         with self.sf() as s:
             a = approvals.decide(s, approval_id, reviewer.id, reviewer.role, approve)
             run_id = a.run_id

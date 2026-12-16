@@ -6,7 +6,6 @@ Base URL `http://localhost:8000`. Every endpoint except `/health` needs the `X-A
 |---|---|---|---|
 | GET | `/health` | anyone | Database reachability and active model provider |
 | POST | `/api/agent/run` | user | Start a run. Body: `{"message": "..."}` |
-| GET | `/api/runs` | user | Your recent runs (reviewers see all) |
 | GET | `/api/runs/{run_id}` | owner or reviewer | Status, redacted result, events, approvals, tool executions |
 | GET | `/api/approvals?status=pending` | reviewer | Approval inbox. `status` can be pending, approved, consumed, rejected, expired or all |
 | POST | `/api/approvals/{id}/approve` | reviewer, not the requester | Approve and resume the run |

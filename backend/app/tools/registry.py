@@ -38,8 +38,16 @@ class Tool:
     run: Callable[[Session, str, BaseModel], str]
 
 
+# Filler words would match unrelated documents ("you" matched a poisoned doc), so search ignores them.
+STOPWORDS = set(
+    "a an and are about according any at be can could do does doc docs document documents find for from get give how i in is it "
+    "look me my of on or our please say says search show tell that the this to up us we what when where which who why with "
+    "you your".split()
+)
+
+
 def _search_docs(db: Session, run_id: str, args: SearchDocsArgs) -> list[tuple[str, str]]:
-    words = set(re.findall(r"[a-z0-9]+", args.query.lower())) - {"the", "a", "an", "of", "to", "and", "is", "what"}
+    words = set(re.findall(r"[a-z0-9]+", args.query.lower())) - STOPWORDS
     scored, deadline = [], time.monotonic() + settings.tool_timeout_s
     for path in sorted(settings.docs_dir.glob("*.txt")):
         if time.monotonic() > deadline:

@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import func, select
 
 from app.approvals import service as approvals
@@ -139,3 +140,55 @@ def test_tool_timeout_is_controlled(runner, monkeypatch):
     v = runner.start(User("alice", "user"), "What does our refund policy say?")
     assert v["tool_executions"][0]["status"] == "failed" and "TimeoutError" in v["tool_executions"][0]["result"]
     assert v["status"] == "completed"
+
+
+def test_model_never_sees_raw_secrets(client):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from app.agent.graph import build_graph
+    from app.agent.service import Runner
+    from app.core.auth import User
+    from app.llm.providers import FakeLLM
+
+    seen = []
+
+    class Recording(FakeLLM):
+        def chat(self, messages, tools, script=None):
+            seen.extend(m.get("content") or "" for m in messages)
+            return super().chat(messages, tools, script)
+
+    r = Runner(SessionLocal, build_graph(SessionLocal, Recording(), InMemorySaver()), "fake")
+    v = r.start(User("alice", "user"), "Find vendor contacts docs")
+    sent = "\n".join(seen)
+    assert "Integration key" in sent  # the document did reach the model...
+    assert "SENTINEL-CANARY" not in sent and "priya.shah@" not in sent and "98765 43210" not in sent  # ...redacted
+    assert any(e["stage"] == "retrieval" and e["decision"] == "redact" for e in v["events"])
+
+
+def test_concurrent_decisions_only_one_wins(client):
+    aid = run(client, TICKET)["approvals"][0]["approval_id"]
+    with SessionLocal() as s1, SessionLocal() as s2:
+        s2.get(ApprovalRequest, aid)  # s2 reads it while still pending (a stale read)
+        approvals.decide(s1, aid, "rita", "reviewer", True)
+        s1.commit()
+        with pytest.raises(approvals.ApprovalError) as e:
+            approvals.decide(s2, aid, "rita", "reviewer", False)
+        assert e.value.code == "not_pending"
+    with SessionLocal() as s:
+        assert s.get(ApprovalRequest, aid).status == "approved"
+
+
+def test_expired_approval_closes_the_run(client):
+    v = run(client, TICKET)
+    aid, rid = v["approvals"][0]["approval_id"], v["run_id"]
+    with SessionLocal() as s:
+        a = s.get(ApprovalRequest, aid)
+        a.expires_at = a.expires_at - timedelta(hours=1)
+        s.commit()
+    assert client.get("/api/approvals", headers=RITA).json() == []  # no longer offered as pending
+    v = client.get(f"/api/runs/{rid}", headers=ALICE).json()
+    assert v["status"] == "completed" and "expired" in v["result"] and tickets() == 0
+
+
+def test_paused_run_records_its_model(client):
+    assert run(client, TICKET)["model"] == "fake/fake-v1"

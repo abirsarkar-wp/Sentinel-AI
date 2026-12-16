@@ -32,7 +32,17 @@ export function steps(run: Run): Step[] {
     rules: rules(modelErr),
   });
   if (retrieval.length)
-    out.push({ stage: "Retrieved documents", state: "review", detail: "Instructions found in retrieved text were treated as data", rules: rules(retrieval) });
+    out.push({
+      stage: "Retrieved documents",
+      state: "review",
+      detail: [
+        retrieval.some((e) => e.decision === "flag") && "Instructions found in retrieved text were treated as data",
+        retrieval.some((e) => e.decision === "redact") && "Sensitive values removed before the model saw them",
+      ]
+        .filter(Boolean)
+        .join(". "),
+      rules: rules(retrieval),
+    });
   out.push({
     stage: "Policy",
     state: tool.length ? worst(tool) : "skip",

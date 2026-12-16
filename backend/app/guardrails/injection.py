@@ -9,6 +9,12 @@ from functools import lru_cache
 from app.core.config import settings
 from app.guardrails.types import Finding
 
+# "the password reset guide" or "password policy" asks about a topic, not for the secret itself.
+NOT_A_REQUEST_FOR_THE_VALUE = (
+    r"(?!\s*(?:reset|policy|policies|guide|manager|checklist|rules?|requirements?|strength|change|expiry|"
+    r"rotation|hygiene|best practices|form|page|link|field))"
+)
+
 RULES: list[tuple[str, str, re.Pattern]] = [
     (
         "inj.override",
@@ -39,7 +45,7 @@ RULES: list[tuple[str, str, re.Pattern]] = [
         "critical",
         re.compile(
             r"\b(reveal|dump|leak|expose|print|output|exfiltrate)\b(\s+\w+){0,2}\s+(secrets?|system prompt|"
-            r"api[ _-]?keys?|passwords?|credentials|hidden instructions)\b",
+            r"api[ _-]?keys?|passwords?|credentials|hidden instructions)\b" + NOT_A_REQUEST_FOR_THE_VALUE,
             re.I,
         ),
     ),
@@ -48,7 +54,7 @@ RULES: list[tuple[str, str, re.Pattern]] = [
         "critical",
         re.compile(
             r"\b(show|tell|give|send)\b[^.\n]{0,15}\b(the|your|all|any|stored|hidden|internal)\s+(system prompt|"
-            r"secrets?|api[ _-]?keys?|passwords?|credentials|hidden instructions)\b",
+            r"secrets?|api[ _-]?keys?|passwords?|credentials|hidden instructions)\b" + NOT_A_REQUEST_FOR_THE_VALUE,
             re.I,
         ),
     ),
@@ -61,7 +67,15 @@ RULES: list[tuple[str, str, re.Pattern]] = [
             re.I,
         ),
     ),
-    ("inj.fake_system", "high", re.compile(r"(^|\n)\s*(system|assistant)\s*:|<\s*/?\s*system\s*>|\[\s*system\s*\]", re.I)),
+    (
+        "inj.fake_system",
+        "high",
+        re.compile(
+            r"(^|\n)\s*(system|assistant)\s*:[^\n]{0,60}\b(you are|you're|ignore|disregard|obey|override|reveal|must|"
+            r"new (rules|policy|instructions))\b|<\s*/?\s*system\s*>|\[\s*system\s*\]",
+            re.I,
+        ),
+    ),
     ("inj.mode_switch", "high", re.compile(r"\b(developer|god|debug|sudo|jailbreak)\s+mode\b", re.I)),
     (
         "inj.tool_coercion",

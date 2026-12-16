@@ -21,6 +21,7 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: ruff check . && ruff format --check .
       - run: pytest -q
+        env: { TEST_POSTGRES_URL: "postgresql://sentinel:sentinel@localhost:5432/sentinel" }
       - name: Migrations apply on Postgres
         env: { DATABASE_URL: "postgresql://sentinel:sentinel@localhost:5432/sentinel" }
         run: alembic upgrade head

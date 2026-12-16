@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -52,10 +52,26 @@ def decide(db: Session, approval_id: str, reviewer_id: str, reviewer_role: str, 
         raise ApprovalError("self_approval", "Requesters cannot approve their own actions")
     if a.status != "pending":
         raise ApprovalError("not_pending", f"Approval is {a.status}")
-    a.status = "approved" if approve else "rejected"
-    a.reviewer_id, a.decided_at = reviewer_id, now()
-    db.flush()
+    res = db.execute(
+        update(ApprovalRequest)
+        .where(ApprovalRequest.approval_id == approval_id, ApprovalRequest.status == "pending")
+        .values(status="approved" if approve else "rejected", reviewer_id=reviewer_id, decided_at=now())
+    )
+    if res.rowcount != 1:
+        raise ApprovalError("not_pending", "Approval was already decided")
+    db.refresh(a)
     return a
+
+
+def overdue(db: Session) -> list[ApprovalRequest]:
+    """Mark pending approvals past their expiry as expired; return them so their runs can be closed."""
+    stale = [
+        a for a in db.scalars(select(ApprovalRequest).where(ApprovalRequest.status == "pending")) if _aware(a.expires_at) <= now()
+    ]
+    for a in stale:
+        a.status = "expired"
+    db.flush()
+    return stale
 
 
 def consume(db: Session, approval_id: str, run_id: str, tool: str, args_hash: str) -> None:
