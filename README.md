@@ -8,7 +8,7 @@ SentinelAI sits between a user, an AI model and the tools that model is allowed 
 
 The model can **propose** actions. It can never **authorize** them.
 
-**[Watch the 2-minute demo](docs/demo.mp4)**: attacks blocked, a poisoned document caught, secrets removed before the model sees them, a write action paused for human approval, the audit trail and the evaluation suite.
+**[Watch the narrated demo (4½ minutes)](docs/demo.mp4)**: the problem, how a request flows, attacks blocked, a poisoned document caught, secrets removed before the model sees them, a write action paused for human approval, safe failure, the audit trail and the evaluation suite. Captions are burnt in, and also provided as [subtitles](docs/demo-captions.srt). The narration is a synthetic voice.
 
 The whole project runs for free. It uses a scripted model by default, and Google Gemini, Groq, OpenRouter or a local Ollama model when you add a free key.
 
@@ -899,7 +899,8 @@ Sentinel-AI/
 ├── data/docs/                      13 synthetic documents; 2 hide instructions, 1 holds seeded secrets
 ├── docs/
 │   ├── threat-model.md             Full threat model (summarised in section 19)
-│   └── demo.mp4                    The demo video
+│   ├── demo.mp4                    The narrated demo video
+│   └── demo-captions.srt           Its subtitles
 ├── .github/workflows/ci.yml
 ├── docker-compose.yml
 ├── .env.example
@@ -1025,7 +1026,7 @@ Everything here is free:
 - **Hosting:** none. It runs on your own computer.
 - **CI:** GitHub Actions is free for public repositories on standard runners.
 - **Models:** the scripted model costs nothing. Gemini, Groq and OpenRouter have free tiers that need no card. Ollama runs locally.
-- **Demo video:** made with free tools.
+- **Demo video:** made with free, open-source tools (Piper text-to-speech, ffmpeg, Playwright).
 
 If a step would need a credit card, it is out of scope.
 
