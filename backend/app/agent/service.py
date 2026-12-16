@@ -29,7 +29,7 @@ class Runner:
             s.add(run)
             s.flush()
             run_id = run.run_id
-            for f in checked.findings:
+            for f in checked.findings or [Finding("input.pass", "low", "allow", "No input issues found")]:
                 log(s, run_id, "input", f)
             if checked.blocked:
                 update_run(

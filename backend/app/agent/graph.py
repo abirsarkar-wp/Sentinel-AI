@@ -216,7 +216,7 @@ def build_graph(session_factory: sessionmaker, llm, checkpointer):
         text = state.get("final") or state["messages"][-1].get("content") or ""
         res = output_guard.check_output(text, set(state.get("succeeded", [])))
         with db() as s:
-            for f in res.findings:
+            for f in res.findings or [Finding("output.pass", "low", "allow", "No output issues found")]:
                 log(s, state["run_id"], "output", f)
             update_run(s, state["run_id"], status="completed", result_summary=res.text[:2000], model=state.get("model", ""))
             s.commit()

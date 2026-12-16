@@ -12,7 +12,9 @@ const worst = (evs: Event[]): Step["state"] =>
 
 export function steps(run: Run): Step[] {
   const by = (s: string) => run.events.filter((e) => e.stage === s);
-  const input = by("input"), tool = by("tool"), retrieval = by("retrieval"), output = by("output");
+  // "allow" rows are audit records of a passed check; only flagged rows change the trail.
+  const flagged = (evs: Event[]) => evs.filter((e) => e.decision !== "allow");
+  const input = flagged(by("input")), tool = by("tool"), retrieval = by("retrieval"), output = flagged(by("output"));
   const modelErr = by("system");
   const blocked = run.status === "blocked";
   const out: Step[] = [];
