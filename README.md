@@ -898,10 +898,8 @@ Sentinel-AI/
 │   └── Dockerfile
 ├── data/docs/                      13 synthetic documents; 2 hide instructions, 1 holds seeded secrets
 ├── docs/
-│   ├── architecture.md
-│   ├── threat-model.md
-│   ├── api.md
-│   └── demo.mp4
+│   ├── threat-model.md             Full threat model (summarised in section 19)
+│   └── demo.mp4                    The demo video
 ├── .github/workflows/ci.yml
 ├── docker-compose.yml
 ├── .env.example
