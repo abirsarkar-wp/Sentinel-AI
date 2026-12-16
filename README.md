@@ -4,6 +4,8 @@ A security and evaluation layer around a tool-using AI agent. SentinelAI checks 
 
 The model can **propose** actions. It can never **authorize** them.
 
+**[Watch the 2-minute demo](docs/demo.mp4)**: attacks blocked, a poisoned document caught, a write action paused for human approval, the audit trail and the evaluation suite.
+
 ```mermaid
 flowchart LR
     U[Request] --> I[Input guardrails] --> A[Agent proposes] --> P[Policy engine]
